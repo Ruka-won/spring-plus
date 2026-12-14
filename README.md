@@ -21,3 +21,17 @@
 - 기간은 수정일(`modifiedAt`) 기준
     - 시작: 해당 날짜 00:00 **이상**(>=)
     - 끝: 다음 날 00:00 **미만**(<) (종료일 하루 전체 포함)
+
+### Lv1-4. 컨트롤러 테스트 수정
+- **문제:** `todo_단건_조회_시_todo가_존재하지_않아_예외가_발생한다()` 테스트 실패 (`AssertionError`)
+- **원인:** `InvalidRequestException` 발생 시 `GlobalExceptionHandler`는 **400 Bad Request**로 응답하는데, 테스트는 **200 OK**를 기대함
+- **해결:** 테스트의 기대값을 실제 동작에 맞게 수정
+    - `status().isOk()` → `status().isBadRequest()`
+    - `HttpStatus.OK` → `HttpStatus.BAD_REQUEST` (`$.status`, `$.code`)
+
+### Lv1-5. AOP 실행 대상 및 시점 수정
+- **요구사항:** `UserAdminController.changeUserRole()` **실행 전** 관리자 접근 로그 남기기
+- **문제:** 포인트컷이 `UserController.getUser()`를 가리키고, `@After`로 실행 **후**에 동작함
+- **해결:**
+    - 포인트컷 대상: `UserController.getUser` → `UserAdminController.changeUserRole`
+    - 실행 시점: `@After` → `@Before`
