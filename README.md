@@ -49,3 +49,17 @@
 - **참고:** `comments`는 할 일 생성 **후에** 따로 저장하므로 삭제만 전달(`REMOVE`)하고, `managers`는 할 일 생성 **시 함께** 저장되어야 하므로 `PERSIST` 적용
 - **테이블 적용 확인 이미지 ▼**
 ![PERSIST-적용확인.png](images/PERSIST-%EC%A0%81%EC%9A%A9%ED%99%95%EC%9D%B8.png)
+
+### Lv2-7. 댓글 목록 조회 N+1 문제 해결
+- **요구사항:** `CommentController.getComments()` 호출 시 발생하는 N+1 문제 해결
+- **문제:** 댓글 목록 조회 쿼리 1번 + 댓글 작성자(`User`) 조회 쿼리가 댓글 수만큼(N번) 추가 발생
+- **원인:**
+  - `Comment.user`는 `FetchType.LAZY` → 댓글 조회 시 유저는 프록시(가짜 객체)로만 채워짐
+  - 기존 JPQL의 `JOIN c.user`는 테이블 **연결만** 할 뿐, 유저 데이터를 함께 가져오지 않음
+  - 서비스의 for문에서 유저 정보에 접근할 때마다 유저 조회 쿼리 발생
+- **해결:** `@EntityGraph`로 유저를 함께 조회하도록 수정 → **쿼리 1번**으로 댓글 + 유저 조회
+  - `@EntityGraph(attributePaths = {"user"})` 추가 (`attributePaths`에는 DB 이름이 아닌 **엔티티 필드 이름** 사용)
+  - EntityGraph가 JOIN을 처리하므로 JPQL의 `JOIN c.user` 제거
+- **결과:** `comments`와 `users`를 JOIN한 쿼리 **1번**만 실행됨
+- **N+1 문제해결 확인 이미지▼**
+![N+1문제해결.png](images/N%2B1%EB%AC%B8%EC%A0%9C%ED%95%B4%EA%B2%B0.png)
