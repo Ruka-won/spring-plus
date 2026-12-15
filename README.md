@@ -35,3 +35,17 @@
 - **해결:**
     - 포인트컷 대상: `UserController.getUser` → `UserAdminController.changeUserRole`
     - 실행 시점: `@After` → `@Before`
+
+
+
+### Lv2-6. JPA Cascade로 담당자 자동 등록
+- **요구사항:** 할 일 생성 시, 생성한 유저가 **담당자로 자동 등록**되어야 함 (JPA `cascade` 활용)
+- **문제:** `Todo` 생성자에서 `new Manager(user, this)`로 담당자를 만들지만, `managers` 테이블에 저장되지 않음
+- **원인:**
+  - JPA는 기본적으로 연관된 엔티티에 작업을 **전달하지 않음**
+  - `todoRepository.save(newTodo)`는 새 엔티티라 내부에서 `persist`를 호출하지만, `Todo`만 저장되고 리스트 안의 `Manager`는 저장되지 않음
+- **해결:** `managers` 필드에 `cascade = CascadeType.PERSIST` 추가 → `Todo` 저장 시 `Manager`도 함께 저장
+  - `@OneToMany(mappedBy = "todo")` → `@OneToMany(mappedBy = "todo", cascade = CascadeType.PERSIST)`
+- **참고:** `comments`는 할 일 생성 **후에** 따로 저장하므로 삭제만 전달(`REMOVE`)하고, `managers`는 할 일 생성 **시 함께** 저장되어야 하므로 `PERSIST` 적용
+- **테이블 적용 확인 이미지 ▼**
+![PERSIST-적용확인.png](images/PERSIST-%EC%A0%81%EC%9A%A9%ED%99%95%EC%9D%B8.png)
