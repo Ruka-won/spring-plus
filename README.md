@@ -47,7 +47,7 @@
 - **해결:** `managers` 필드에 `cascade = CascadeType.PERSIST` 추가 → `Todo` 저장 시 `Manager`도 함께 저장
   - `@OneToMany(mappedBy = "todo")` → `@OneToMany(mappedBy = "todo", cascade = CascadeType.PERSIST)`
 - **참고:** `comments`는 할 일 생성 **후에** 따로 저장하므로 삭제만 전달(`REMOVE`)하고, `managers`는 할 일 생성 **시 함께** 저장되어야 하므로 `PERSIST` 적용
-- **테이블 적용 확인 이미지 ▼**
+- **테이블 적용 확인 이미지 ⬇️**
 ![PERSIST-적용확인.png](images/PERSIST-%EC%A0%81%EC%9A%A9%ED%99%95%EC%9D%B8.png)
 
 ### Lv2-7. 댓글 목록 조회 N+1 문제 해결
@@ -61,5 +61,27 @@
   - `@EntityGraph(attributePaths = {"user"})` 추가 (`attributePaths`에는 DB 이름이 아닌 **엔티티 필드 이름** 사용)
   - EntityGraph가 JOIN을 처리하므로 JPQL의 `JOIN c.user` 제거
 - **결과:** `comments`와 `users`를 JOIN한 쿼리 **1번**만 실행됨
-- **N+1 문제해결 확인 이미지▼**
-![N+1문제해결.png](images/N%2B1%EB%AC%B8%EC%A0%9C%ED%95%B4%EA%B2%B0.png)
+- **N+1 문제해결 확인 이미지⬇️**
+- ![N+1문제해결.png](images/N%2B1%EB%AC%B8%EC%A0%9C%ED%95%B4%EA%B2%B0.png)
+
+
+<br>
+
+### Lv2-8. JPQL → QueryDSL 변경
+- **요구사항:** JPQL로 작성된 `findByIdWithUser`를 QueryDSL로 변경 (N+1 문제가 발생하지 않도록)
+- **설정:**
+  - `build.gradle`에 QueryDSL 의존성 추가
+  - `QuerydslConfig`에서 `JPAQueryFactory`를 Bean으로 등록
+  - `./gradlew clean compileJava` 실행 → 엔티티 기반 Q클래스(`QTodo`, `QUser`) 생성
+- **구조:** Spring Data JPA의 커스텀 Repository 방식 사용
+
+| 파일 | 역할 |
+|---|---|
+| `TodoRepositoryCustom` | QueryDSL 메서드 **선언** (인터페이스) |
+| `TodoRepositoryImpl` | QueryDSL로 **실제 구현** (클래스 이름 끝이 `Impl`이어야 Spring이 자동 연결) |
+| `TodoRepository` | `JpaRepository`와 `TodoRepositoryCustom`을 함께 상속 → 기존 `@Query` 메서드 삭제 |
+
+- **구현:**
+  - `leftJoin(todo.user, user).fetchJoin()`으로 Todo 조회 시 User를 함께 조회 → **쿼리 1번** (N+1 방지)
+  - `fetchOne()`으로 결과 1건 조회, 결과가 없으면 `null`이므로 `Optional.ofNullable()`로 감싸서 반환
+- **결과:** `todos`와 `users`를 LEFT JOIN한 쿼리 **1번**만 실행됨
