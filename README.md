@@ -85,3 +85,32 @@
   - `leftJoin(todo.user, user).fetchJoin()`으로 Todo 조회 시 User를 함께 조회 → **쿼리 1번** (N+1 방지)
   - `fetchOne()`으로 결과 1건 조회, 결과가 없으면 `null`이므로 `Optional.ofNullable()`로 감싸서 반환
 - **결과:** `todos`와 `users`를 LEFT JOIN한 쿼리 **1번**만 실행됨
+
+<br>
+
+### Lv2-9. Spring Security 도입
+- **요구사항:** 기존 `Filter`와 `ArgumentResolver` 기반 인증을 Spring Security로 변경 (JWT 토큰 방식과 권한 기능은 유지)
+- **변경 전 구조:**
+  - `FilterConfig`로 `JwtFilter`를 모든 URL(`/*`)에 등록
+  - `JwtFilter`가 토큰 검증 후 `request.setAttribute()`로 유저 정보 저장 + `/auth` 통과, `/admin` 권한 검사를 if문으로 처리
+  - `AuthUserArgumentResolver`가 request에서 값을 꺼내 `@Auth AuthUser`로 컨트롤러에 전달
+- **변경 후 구조:**
+
+| 역할 | 변경 전 | 변경 후 |
+|---|---|---|
+| 필터 등록 | `FilterConfig` | `SecurityConfig` (`SecurityFilterChain`) |
+| 유저 정보 저장 | `request.setAttribute()` | `SecurityContextHolder`에 `Authentication` 저장 |
+| URL 권한 검사 | `JwtFilter` 안의 if문 | `authorizeHttpRequests` 규칙 |
+| 컨트롤러에서 유저 받기 | `@Auth AuthUser` + ArgumentResolver | `@AuthenticationPrincipal AuthUser` |
+
+- **SecurityConfig:**
+  - JWT + REST API 방식이므로 `csrf`, `httpBasic`, `formLogin` 비활성화
+  - 세션을 사용하지 않도록 `SessionCreationPolicy.STATELESS` 설정
+  - `/auth/**` → `permitAll()`, `/admin/**` → `hasRole("ADMIN")`, 나머지 → `authenticated()`
+  - `addFilterBefore()`로 `JwtFilter`를 `UsernamePasswordAuthenticationFilter` 앞에 등록
+- **JwtFilter:**
+  - `Filter` → `OncePerRequestFilter`로 변경 (요청당 1번 실행)
+  - 토큰의 Payload(Claims)로 `AuthUser` 생성 → principal로 사용
+  - `hasRole()`은 `ROLE_` 접두사를 기대하므로 권한을 `"ROLE_" + userRole`로 생성
+  - `UsernamePasswordAuthenticationToken(authUser, null, authorities)`를 `SecurityContextHolder`에 저장
+- **삭제:** `FilterConfig`, `WebConfig`, `AuthUserArgumentResolver`, `@Auth`
